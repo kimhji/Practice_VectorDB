@@ -53,15 +53,26 @@ public class RagEmotionService {
                 .addHeader("Authorization", "Bearer " + openaiKey)
                 .build();
 
-        Response response = client.newCall(request).execute();
-        JSONObject res = new JSONObject(response.body().string());
-        JSONArray data = res.getJSONArray("data");
-        JSONArray vec = data.getJSONObject(0).getJSONArray("embedding");
+        try (Response response = client.newCall(request).execute()) {
+            String respBody = response.body().string();
 
-        float[] embedding = new float[vec.length()];
-        for (int i = 0; i < vec.length(); i++) embedding[i] = (float) vec.getDouble(i);
-        return embedding;
+            if (!response.isSuccessful()) {
+                throw new RuntimeException("OpenAI API error: " + respBody);
+            }
+
+            JSONObject res = new JSONObject(respBody);
+
+            if (!res.has("data")) {
+                throw new RuntimeException("OpenAI API response missing 'data': " + respBody);
+            }
+
+            JSONArray vec = res.getJSONArray("data").getJSONObject(0).getJSONArray("embedding");
+            float[] embedding = new float[vec.length()];
+            for (int i = 0; i < vec.length(); i++) embedding[i] = (float) vec.getDouble(i);
+            return embedding;
+        }
     }
+
 
     private List<String> searchQdrant(float[] embedding) throws Exception {
         JSONObject searchReq = new JSONObject();
